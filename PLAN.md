@@ -116,7 +116,9 @@ Baselines, `small` profile, one run each:
 |---|---|---|---|---|---|
 | BLAS (4-core container) | 49 | 5.73 | 2.0147 | 4,010 | 75 min |
 | CUDA, GB10 | 1,017 | 3.84 | 1.3758 | 4,049 | under 107 s |
-| Metal, M5 Pro | | | | | |
+| Metal, M5 Pro | 693 | 3.95 | 1.4151 | 4,048 | under 172 s |
+
+`val_bpb` depends on the device, since a faster device trains more steps in the budget. The agent compares runs on one device only.
 
 ### M5: The agent loop
 
