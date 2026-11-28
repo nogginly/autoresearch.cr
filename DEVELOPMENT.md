@@ -206,6 +206,7 @@ ops.yml                  optional ops actions, each a make call
 spec/spec_helper.cr      requires train.cr and the devices; DEVICE, GPUS, MODEL_DEVICES, comparison helpers
 spec/*_spec.cr           specs; each milestone's exit has a `describe "Mn exit: …"` block
 spec/fixtures/           committed reference outputs, and their README
+scripts/experiment.sh    builds and runs one experiment for program.md, stopping it after 15 minutes
 scripts/fixtures/        regenerate.sh, make_fixtures.py and its pinned requirements (the only Python)
 bench/                   benchmarks, run in release mode with `make bench`
 ```
