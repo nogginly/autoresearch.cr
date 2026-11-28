@@ -8,10 +8,11 @@ See [SCOPE.md](SCOPE.md) for the goal and requirements, [PLAN.md](PLAN.md) for t
 
 ## Status
 
-Milestones M0 to M3 are done, and M4 (the training loop and metric) is in progress. What works today:
+Milestones M0 to M4 are done, and M5 (the agent loop) is in progress. What works today:
 
 - **`bin/prepare`** downloads the dataset, trains the tokenizer and writes token shards. Its tokenizer, token ids and batches match `prepare.py`'s.
-- **`train.cr`** holds the model and the MuonAdamW optimizer. Both match `train.py` within measured tolerances, on BLAS, CUDA and Metal. `bin/train` trains for the five-minute budget and evaluates `val_bpb` as `prepare.py` does.
+- **`train.cr`** holds the model and the MuonAdamW optimizer. Both match `train.py` within measured tolerances, on BLAS, CUDA and Metal. `bin/train` trains for the five-minute budget and evaluates `val_bpb` as `prepare.py` does: 1.376 on the GB10 and 1.415 on the M5 Pro, the baselines to beat.
+- **`program.md`** holds the agent's instructions: the original's loop, plus the build step, how to read compile errors and crashes, and a tensomite cheat-sheet.
 
 ## Quick start
 
@@ -45,6 +46,10 @@ Milestones M0 to M3 are done, and M4 (the training loop and metric) is in progre
    bin/train --device blas
    ```
    It prints a line per step, then the summary block `program.md` reads (`val_bpb`, the training seconds, peak memory and so on). On a GPU, use `--device cuda` (after `make build CUDA=1`) or `--device metal`. BLAS trains about 50 steps in the budget on four cores; it is for checking that things work, not for experiments.
+7. Start the agent. On the GB10 or the M5 Pro, open an agent (such as Claude Code) in the repo, with its permissions set to run commands unattended, and prompt it as the original does:
+   ```
+   Hi have a look at program.md and let's kick off a new experiment! let's do the setup first.
+   ```
 
 ## Contributions
 

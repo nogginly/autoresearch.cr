@@ -19,3 +19,7 @@ CLAUDE.md
 
 /models/
 /scripts/fixtures/.cache/
+
+# autoresearch runs: the agent keeps these untracked
+results.tsv
+run.log

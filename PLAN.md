@@ -127,6 +127,8 @@ Baselines, `small` profile, one run each:
 
 Exit: the cycles' `results.tsv`, the commit log and a short write-up (what worked, what confused the agent, what the cheat-sheet lacked) are committed. This is the project's success criterion.
 
+The evidence goes under `experiments/<tag>/`: `results.tsv` copied from the run, `git log --oneline` of the run's branch as `commits.txt`, and `NOTES.md` for the write-up. The run's branch itself is pushed as it stands, kept commits and all.
+
 ### M6: Reference scale
 
 Depends on tensomite's M14. On the GB10, run depth 8 and sequence 2,048, record tokens per second, memory and `val_bpb` against the original's, with every deviation stated. If M14 is not done, record what the scaled-down profile reaches and what blocks the rest.
@@ -177,6 +179,7 @@ Lettered as in tensomite; each is recorded here when made.
   The original takes 953 steps in its budget, so `small` keeps the schedules (momentum warm-up over 300 steps, warm-down over the second half) working as designed, and matches Karpathy's own advice for smaller machines (depth 4, shorter context, about 2^14 tokens per step). The harness picks `MAX_SEQ_LEN` with a compile flag, `-Dreference` for 2,048; the data and cache are shared. `train.cr` holds `small`'s hyperparameters as plain constants the agent edits. `EVAL_TOKENS` stays the original's unless M4 measures evaluation as too slow or the seed-to-seed spread of `val_bpb` calls for a keep threshold in `program.md` (M5). Every reported `val_bpb` states the profile.
 - **I. Reference machines.** Settled. The GB10 (DGX Spark, CUDA) carries long runs and the reference numbers from M4 on. The M5 Pro (Metal) is a supported device, not a fallback: every exit that runs a model on a GPU is shown on both, and the scaled-down profile has a baseline on each. Hosted CI has no GPU, so GPU evidence comes from runs on these two machines, pasted into the PR.
 - **J. ZSTD through libzstd.** Settled at M3. The shards are ZSTD-compressed; `bin/prepare` decompresses with the system's libzstd through a ~30-line binding, used by no other program. A pure-Crystal decoder (over 1,000 lines) and a Python conversion (against Decision F) were the alternatives.
+- **K. When to keep an experiment.** Open. The original keeps any change whose `val_bpb` is lower. Runs on one device are not bit-identical, since the schedules follow wall-clock time (M4), so a gain smaller than the run-to-run spread may be noise. `program.md` keeps the original's rule until that spread is measured: three runs of the baseline on the GB10. If it is under ~0.001, the rule stands; if larger, `program.md` gains a threshold or asks for a repeat run of any apparent gain.
 
 ## Risks
 
