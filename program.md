@@ -7,7 +7,7 @@ This is an experiment to have the LLM do its own research, in Crystal, on the te
 To set up a new experiment, work with the user to:
 
 1. **Agree on a run tag**: propose a tag based on today's date and the machine (e.g. `nov28-gb10`). The branch `autoresearch/<tag>` must not already exist — this is a fresh run.
-2. **Create the branch**: `git checkout -b autoresearch/<tag>` from current main.
+2. **Create the branch**: `git checkout -b autoresearch/<tag>` from the current commit.
 3. **Read the in-scope files**: The repo is small. Read these files for full context:
    - `README.md` — repository context.
    - `src/autoresearch/` — fixed constants (`constants.cr`), tokenizer, dataloader, evaluation (`evaluate.cr`). Do not modify.
