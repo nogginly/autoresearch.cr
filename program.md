@@ -104,22 +104,43 @@ LOOP FOREVER:
 2. Tune `train.cr` with an experimental idea by directly hacking the code.
 3. Type-check it: `crystal build --no-codegen train.cr` (about 2 seconds; prints nothing if it is fine). Fix compile errors now, before the release build. See "Compile errors".
 4. git commit
-5. Build and run the experiment with this machine's device, here CUDA: `scripts/experiment.sh cuda > run.log 2>&1` (redirect everything — do NOT use tee or let output flood your context). The release build takes about 40 seconds, then the run starts.
-6. Read out the results: `grep "^val_bpb:\|^peak_vram_mb:" run.log`
-7. If the grep output is empty, the build failed, the run crashed or it timed out. Run `tail -n 50 run.log` to read the compile error, the exception or the `TIMEOUT` line and attempt a fix. If you can't get things to work after more than a few attempts, give up.
+5. Run the experiment **through a sub-agent** (see "Running an experiment"), which returns a short report. Do not run it yourself unless your harness cannot start sub-agents.
+6. Read the report. If its status is `ok`, you have `val_bpb` and `peak_vram_mb`.
+7. Otherwise the build failed, the run crashed, diverged or timed out, and the report holds the error. Attempt a fix and run again. If you can't get things to work after more than a few attempts, give up.
 8. Record the results in the tsv (NOTE: do not commit the results.tsv file, leave it untracked by git)
 9. If val_bpb improved (lower), you "advance" the branch, keeping the git commit
 10. If val_bpb is equal or worse, you git reset back to where you started
 
 The idea is that you are a completely autonomous researcher trying things out. If they work, keep. If they don't, discard. And you're advancing the branch so that you can iterate. If you feel like you're getting stuck in some way, you can rewind but you should probably do this very very sparingly (if ever).
 
-**Timeout**: Each experiment should take about 7–9 minutes in all: the build, the 5-minute budget, start-up, and 2–3 minutes of evaluation. `scripts/experiment.sh` stops a run that exceeds 15 minutes and ends the log with `TIMEOUT`; treat it as a failure (discard and revert).
+**Timeout**: Each experiment should take about 7–9 minutes in all: the build, the 5-minute budget, start-up, and 2–3 minutes of evaluation. `scripts/experiment.sh` stops a run that exceeds 15 minutes and ends the log with `TIMEOUT`, and the sub-agent reports `status: timeout`; treat it as a failure (discard and revert).
 
 **Crashes**: If a run crashes (out of memory, a shape error, a bug, etc.), use your judgment: If it's something dumb and easy to fix (e.g. a typo, a wrong shape), fix it and re-run. If the idea itself is fundamentally broken, just skip it, log "crash" as the status in the tsv, and move on. `FAIL` at the end of the log means the loss went to NaN or above 100: the run diverged, so treat it as a crash.
 
 **NEVER STOP**: Once the experiment loop has begun (after the initial setup), do NOT pause to ask the human if you should continue. Do NOT ask "should I keep going?" or "is this a good stopping point?". The human might be asleep, or gone from a computer and expects you to continue working *indefinitely* until you are manually stopped. You are autonomous. If you run out of ideas, think harder — read papers referenced in the code, re-read the in-scope files for new angles, try combining previous near-misses, try more radical architectural changes. The loop runs until the human interrupts you, period.
 
 As an example use case, a user might leave you running while they sleep. If each experiment takes you about 8 minutes then you can run approx 7/hour, for a total of about 60 over the duration of the average human sleep. The user then wakes up to experimental results, all completed by you while they slept!
+
+## Running an experiment
+
+Each run prints hundreds of lines. Keep them out of your context: start a sub-agent for every run, and have it return only what you need to decide what to do next.
+
+- **Start it in isolation**, without your conversation's history. The brief below is all it needs, and an isolated agent costs least.
+- **Brief it with this text**, with `DEVICE` replaced by this run's device (`cuda`, `metal` or `blas`):
+
+  > In the repository's root, run `scripts/experiment.sh DEVICE > run.log 2>&1` and wait for it to finish; it can take up to 16 minutes. Do not edit any file, run git, or read all of `run.log`. Then run `grep "^val_bpb:\|^peak_vram_mb:\|^num_steps:\|^training_seconds:" run.log`. If it prints `val_bpb:`, reply with exactly the block below, with `status: ok` and no `error`. Otherwise run `tr '\r' '\n' < run.log | tail -n 50` (the step lines are joined by carriage returns, so a plain `tail` returns them all as one huge line) and reply with the block, `status` set to the first that applies: `timeout` if the last line starts with `TIMEOUT`, `diverged` if the last step line is followed by `FAIL`, `compile_error` if it shows a Crystal `Error:` and no `step` lines, `crash` otherwise; and `error` holding the lines that explain it (the `Error:` or `Unhandled exception:` line and up to 15 around it, or the `TIMEOUT` line). Reply with nothing else.
+  >
+  > ```
+  > status: ok | compile_error | crash | diverged | timeout
+  > val_bpb: <value, or none>
+  > peak_vram_mb: <value, or none>
+  > num_steps: <value, or none>
+  > training_seconds: <value, or none>
+  > error:
+  > <lines, only when status is not ok>
+  > ```
+
+- **Keep the decisions yourself.** The sub-agent runs and reports; you fix code, log `results.tsv`, and keep or discard. If a report's `error` is not enough to fix a problem, read more of `run.log` yourself, never the whole file: `tr '\r' '\n' < run.log | tail -n 100`, or `grep`.
 
 ## Compile errors
 
