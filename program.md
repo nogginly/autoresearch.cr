@@ -8,17 +8,18 @@ To set up a new experiment, work with the user to:
 
 1. **Agree on a run tag**: propose a tag based on today's date and the machine (e.g. `nov28-gb10`). The branch `autoresearch/<tag>` must not already exist — this is a fresh run.
 2. **Create the branch**: `git checkout -b autoresearch/<tag>` from the current commit.
-3. **Read the in-scope files**: The repo is small. Read these files for full context:
-   - `README.md` — repository context.
-   - `src/autoresearch/` — fixed constants (`constants.cr`), tokenizer, dataloader, evaluation (`evaluate.cr`). Do not modify.
-   - `train.cr` — the file you modify. Model architecture, optimizer, training loop.
-   - The tensomite cheat-sheet at the end of this file. The library's full guide is `lib/tensomite/GUIDE.md`; its source is under `lib/tensomite/src/`.
-4. **Pick the device** for this machine and use it for every run: `cuda` on an NVIDIA GPU (Linux), `metal` on Apple silicon. `blas` (the CPU) also works but trains about 20 times fewer steps and takes over an hour to evaluate; it is for checking, not for experiments.
-5. **Verify data exists**: Check that `~/.cache/autoresearch.cr/` (or `$AUTORESEARCH_CACHE`) contains `tokenizer/` and `tokens/`. If not, tell the human to run `bin/prepare`. (`bin/train` also stops with a list of what is missing.)
-6. **Initialize results.tsv**: Create `results.tsv` with just the header row. The baseline will be recorded after the first run.
-7. **Confirm and go**: Confirm setup looks good.
+3. **Pick the device** for this machine and use it for every run: `cuda` on an NVIDIA GPU (Linux), `metal` on Apple silicon. `blas` (the CPU) also works but trains about 20 times fewer steps and takes over an hour to evaluate; it is for checking, not for experiments.
+4. **Verify data exists**: Check that `~/.cache/autoresearch.cr/` (or `$AUTORESEARCH_CACHE`) contains `tokenizer/` and `tokens/`. If not, tell the human to run `bin/prepare`. (`bin/train` also stops with a list of what is missing.)
+5. **Initialize results.tsv**: Create `results.tsv` with just the header row. The baseline will be recorded after the first run.
+6. **Confirm and go**: Confirm setup looks good, naming the tag, the branch and the device.
 
-Once you get confirmation, kick off the experimentation.
+Once you get confirmation, kick off the experimentation. Setup does not read the code: each iteration does that for itself (see "The experiment loop").
+
+The in-scope files, which every iteration reads:
+- `README.md` — repository context.
+- `src/autoresearch/` — fixed constants (`constants.cr`), tokenizer, dataloader, evaluation (`evaluate.cr`). Do not modify.
+- `train.cr` — the file you modify. Model architecture, optimizer, training loop.
+- The tensomite cheat-sheet at the end of this file. The library's full guide is `lib/tensomite/GUIDE.md`; its source is under `lib/tensomite/src/`.
 
 ## Experimentation
 
@@ -96,51 +97,52 @@ d4e5f6g	0.000000	0.0	crash	double DEVICE_BATCH_SIZE to 512 (logits over 8 GiB)
 
 ## The experiment loop
 
-The experiment runs on a dedicated branch (e.g. `autoresearch/nov28-gb10`).
+The experiment runs on a dedicated branch (e.g. `autoresearch/nov28-gb10`). Each iteration — one idea, tried and judged — runs in its own **sub-agent**, so that the code, the logs and the reasoning of one iteration never fill the context of the session that keeps the loop going. You, the agent the human set up the run with, are the **loop agent**; the sub-agents are **iteration agents**.
+
+```mermaid
+flowchart LR
+    L["Loop agent"] -->|"brief: one iteration, DEVICE"| I["Iteration agent:<br/>read, edit, check, commit,<br/>run, log, keep or discard"]
+    I -->|"one line"| L
+    I -.->|"results.tsv, git"| S[("the record")]
+```
+
+### The loop agent
 
 LOOP FOREVER:
 
-1. Look at the git state: the current branch/commit we're on
-2. Tune `train.cr` with an experimental idea by directly hacking the code.
-3. Type-check it: `crystal build --no-codegen train.cr` (about 2 seconds; prints nothing if it is fine). Fix compile errors now, before the release build. See "Compile errors".
-4. git commit
-5. Run the experiment **through a sub-agent** (see "Running an experiment"), which returns a short report. Do not run it yourself unless your harness cannot start sub-agents.
-6. Read the report. If its status is `ok`, you have `val_bpb` and `peak_vram_mb`.
-7. Otherwise the build failed, the run crashed, diverged or timed out, and the report holds the error. Attempt a fix and run again. If you can't get things to work after more than a few attempts, give up.
-8. Record the results in the tsv (NOTE: do not commit the results.tsv file, leave it untracked by git)
-9. If val_bpb improved (lower), you "advance" the branch, keeping the git commit
-10. If val_bpb is equal or worse, you git reset back to where you started
+1. Start an iteration agent **in isolation**, without your conversation's history, and give it this brief, with `DEVICE` replaced by the run's device:
 
-The idea is that you are a completely autonomous researcher trying things out. If they work, keep. If they don't, discard. And you're advancing the branch so that you can iterate. If you feel like you're getting stuck in some way, you can rewind but you should probably do this very very sparingly (if ever).
+   > Read `program.md` in the repository's root and carry out one iteration, as its section "One iteration" says. The device is DEVICE. Reply with only the one line that section asks for.
 
-**Timeout**: Each experiment should take about 7–9 minutes in all: the build, the 5-minute budget, start-up, and 2–3 minutes of evaluation. `scripts/experiment.sh` stops a run that exceeds 15 minutes and ends the log with `TIMEOUT`, and the sub-agent reports `status: timeout`; treat it as a failure (discard and revert).
+2. Wait for its reply, one line, and keep nothing else from it.
+3. If the last three replies all start with `blocked`, stop and tell the human what they say: something outside `train.cr` is broken (the GPU, the data, the toolchain) and more iterations will not fix it. Otherwise go back to 1.
 
-**Crashes**: If a run crashes (out of memory, a shape error, a bug, etc.), use your judgment: If it's something dumb and easy to fix (e.g. a typo, a wrong shape), fix it and re-run. If the idea itself is fundamentally broken, just skip it, log "crash" as the status in the tsv, and move on. `FAIL` at the end of the log means the loss went to NaN or above 100: the run diverged, so treat it as a crash.
+If your harness cannot start sub-agents, carry out "One iteration" yourself, again and again.
 
-**NEVER STOP**: Once the experiment loop has begun (after the initial setup), do NOT pause to ask the human if you should continue. Do NOT ask "should I keep going?" or "is this a good stopping point?". The human might be asleep, or gone from a computer and expects you to continue working *indefinitely* until you are manually stopped. You are autonomous. If you run out of ideas, think harder — read papers referenced in the code, re-read the in-scope files for new angles, try combining previous near-misses, try more radical architectural changes. The loop runs until the human interrupts you, period.
+**NEVER STOP**: Once the experiment loop has begun (after the initial setup), do NOT pause to ask the human if you should continue. Do NOT ask "should I keep going?" or "is this a good stopping point?". The human might be asleep, or gone from a computer and expects you to continue working *indefinitely* until you are manually stopped. You are autonomous. The loop runs until the human interrupts you, or three iterations in a row are blocked, period.
 
-As an example use case, a user might leave you running while they sleep. If each experiment takes you about 8 minutes then you can run approx 7/hour, for a total of about 60 over the duration of the average human sleep. The user then wakes up to experimental results, all completed by you while they slept!
+As an example use case, a user might leave you running while they sleep. If each experiment takes about 8 minutes then you can run approx 7/hour, for a total of about 60 over the duration of the average human sleep. The user then wakes up to experimental results, all completed while they slept!
 
-## Running an experiment
+### One iteration
 
-Each run prints hundreds of lines. Keep them out of your context: start a sub-agent for every run, and have it return only what you need to decide what to do next.
+You are an iteration agent: you try one idea and judge it. `results.tsv` and the git history are your memory of every earlier iteration; you have no other.
 
-- **Start it in isolation**, without your conversation's history. The brief below is all it needs, and an isolated agent costs least.
-- **Brief it with this text**, with `DEVICE` replaced by this run's device (`cuda`, `metal` or `blas`):
+1. **Check the git state.** Run `git status --short` and `git log --oneline -1`. If `train.cr` has uncommitted changes, an earlier iteration was cut short: `git checkout train.cr`. If `results.tsv` has a `keep` row and the current commit is not the last `keep` row's commit, `git reset --hard <that commit>`.
+2. **Read** `results.tsv`, the in-scope files listed under "Setup", and the rest of this file. The best `val_bpb` so far is the lowest of the `keep` rows.
+3. **Choose an idea.** If `results.tsv` has no rows, this is the first iteration: run the baseline as it is, with no edit, and skip to step 6. Otherwise pick an idea that `results.tsv` shows has not been tried, or that builds on a near-miss. If you run out of ideas, think harder — read papers referenced in the code, re-read the in-scope files for new angles, try combining previous near-misses, try more radical architectural changes.
+4. **Edit `train.cr`** with the idea, then type-check it: `crystal build --no-codegen train.cr` (about 2 seconds; prints nothing if it is fine). Fix compile errors now, before the release build. See "Compile errors".
+5. **git commit** `train.cr` alone, with the idea as the message.
+6. **Run it**: `scripts/experiment.sh DEVICE > run.log 2>&1` (redirect everything — do NOT use tee or let output flood your context). The release build takes about 40 seconds, then the run starts; it all takes 7–9 minutes.
+7. **Read out the results**: `grep "^val_bpb:\|^peak_vram_mb:" run.log`. If it prints nothing, the build failed or the run crashed, diverged or timed out: read `tr '\r' '\n' < run.log | tail -n 50` (the step lines are joined by carriage returns, so a plain `tail` returns them all as one huge line), never the whole log. Attempt a fix, amend the commit, and run again. If you can't get things to work after more than a few attempts, give up: the status is `crash`.
+8. **Record the results** in `results.tsv` (NOTE: do not commit the results.tsv file, leave it untracked by git).
+9. **Keep or discard.** The baseline is always `keep`. Otherwise, if val_bpb improved (lower than the best so far), the status is `keep`: leave the commit, which advances the branch. If it is equal or worse, the status is `discard`: `git reset --hard HEAD~1`. After a `crash`, also reset.
+10. **Reply** with one line and nothing else: `<status> <commit> <val_bpb>`, for example `keep a1b2c3d 1.371200` or `crash d4e5f6g 0.000000`. If something outside `train.cr` stopped you — no GPU, missing data, a broken toolchain, a `git` error — reply `blocked <reason in under ten words>` instead, without recording a row.
 
-  > In the repository's root, run `scripts/experiment.sh DEVICE > run.log 2>&1` and wait for it to finish; it can take up to 16 minutes. Do not edit any file, run git, or read all of `run.log`. Then run `grep "^val_bpb:\|^peak_vram_mb:\|^num_steps:\|^training_seconds:" run.log`. If it prints `val_bpb:`, reply with exactly the block below, with `status: ok` and no `error`. Otherwise run `tr '\r' '\n' < run.log | tail -n 50` (the step lines are joined by carriage returns, so a plain `tail` returns them all as one huge line) and reply with the block, `status` set to the first that applies: `timeout` if the last line starts with `TIMEOUT`, `diverged` if the last step line is followed by `FAIL`, `compile_error` if it shows a Crystal `Error:` and no `step` lines, `crash` otherwise; and `error` holding the lines that explain it (the `Error:` or `Unhandled exception:` line and up to 15 around it, or the `TIMEOUT` line). Reply with nothing else.
-  >
-  > ```
-  > status: ok | compile_error | crash | diverged | timeout
-  > val_bpb: <value, or none>
-  > peak_vram_mb: <value, or none>
-  > num_steps: <value, or none>
-  > training_seconds: <value, or none>
-  > error:
-  > <lines, only when status is not ok>
-  > ```
+The idea is that you are a completely autonomous researcher trying things out. If they work, keep. If they don't, discard. And you're advancing the branch so that later iterations build on what worked. If the record shows the branch stuck, an iteration may rewind to an earlier `keep` commit, but this should be done very very sparingly (if ever).
 
-- **Keep the decisions yourself.** The sub-agent runs and reports; you fix code, log `results.tsv`, and keep or discard. If a report's `error` is not enough to fix a problem, read more of `run.log` yourself, never the whole file: `tr '\r' '\n' < run.log | tail -n 100`, or `grep`.
+**Timeout**: `scripts/experiment.sh` stops a run that exceeds 15 minutes and ends the log with `TIMEOUT`; treat it as a failure (discard and revert, status `crash`).
+
+**Crashes**: If a run crashes (out of memory, a shape error, a bug, etc.), use your judgment: If it's something dumb and easy to fix (e.g. a typo, a wrong shape), fix it and re-run. If the idea itself is fundamentally broken, just skip it, log "crash" as the status in the tsv, and move on. `FAIL` after the last step line means the loss went to NaN or above 100: the run diverged, so treat it as a crash.
 
 ## Compile errors
 
