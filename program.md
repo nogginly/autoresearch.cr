@@ -21,6 +21,17 @@ The in-scope files, which every iteration reads:
 - `train.cr` — the file you modify. Model architecture, optimizer, training loop.
 - The tensomite cheat-sheet at the end of this file. The library's full guide is `lib/tensomite/GUIDE.md`; its source is under `lib/tensomite/src/`.
 
+## Resuming a run
+
+A session can end before the run does: it runs out of context, the human aborts it, or the machine restarts. A new session then resumes the same run, because the run's state is all on disk: the branch holds the kept commits and `results.tsv` holds every result. Resume instead of setting up:
+
+1. **Find the run.** If the current branch (`git branch --show-current`) starts with `autoresearch/`, that is the run. Otherwise list the runs, newest first: `git for-each-ref --sort=-committerdate --format='%(refname:short) %(committerdate:relative)' 'refs/heads/autoresearch/'`. If the human named one, use it; if one is clearly the latest, use that; if it is unclear, ask.
+2. **Check it out** (`git checkout autoresearch/<tag>`), if it is not the current branch. If `git` refuses because `train.cr` has changes, those are from an iteration that was cut short: `git checkout train.cr`, then check out the branch.
+3. **Check `results.tsv`.** It must exist and have rows; it is untracked, so it is not on the branch. If it is missing or empty, stop and ask the human: do not recreate it, or the run starts over from a new baseline.
+4. **Stop a leftover run.** If `pgrep -f "bin/train --device"` finds a process, it belongs to the session that ended and its result will never be recorded: `pkill -f "bin/train --device"`.
+5. **Pick the device** as in Setup.
+6. **Report and go.** Tell the human in one line what is resumed: the branch, how many rows `results.tsv` has, and the best `val_bpb` (the lowest `keep` row). Then start the loop at once, without waiting for confirmation. The next iteration repairs any git state the old session left behind (see "One iteration", step 1).
+
 ## Experimentation
 
 Each experiment runs on a single device. The training program runs for a **fixed time budget of 5 minutes** (wall clock training time, excluding startup, the first ten steps and evaluation). Each experiment is built, then run, by one command, `scripts/experiment.sh DEVICE`, which returns when the run is over.
@@ -109,6 +120,8 @@ flowchart LR
 ```
 
 ### The loop agent
+
+Your context has to last the whole run, so read only "Setup", "Resuming a run" and "The experiment loop" up to "One iteration". The rest of this file is for iteration and run agents, which read it themselves.
 
 LOOP FOREVER:
 
