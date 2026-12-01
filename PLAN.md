@@ -122,7 +122,7 @@ Baselines, `small` profile, one run each:
 
 ### M5: The agent loop
 
-1. `program.md` for Crystal: the original's loop, plus the build step, how to read compile errors, and a short tensomite API cheat-sheet. `scripts/experiment.sh DEVICE` builds and runs one experiment and stops it after 15 minutes, so a harness that runs commands synchronously, without a way to kill one, can drive the loop. Each iteration runs in an isolated sub-agent that replies with one line, `<status> <commit> <val_bpb>`, so the loop agent's context stays small enough for local models.
+1. `program.md` for Crystal: the original's loop, plus the build step, how to read compile errors, and a short tensomite API cheat-sheet. `scripts/experiment.sh DEVICE` builds and runs one experiment and stops it after 15 minutes, so a harness that runs commands synchronously, without a way to kill one, can drive the loop. Each iteration runs in an isolated sub-agent that replies with one line, `<status> <commit> <val_bpb>`, and hands the build and run to a nested run agent that replies with the result or the error lines, so no session's context holds more than its own job, small enough for local models.
 2. A smoke test: an agent runs the loop on the scaled-down profile unattended, ten cycles at least, including one recovered compile error and one crash.
 
 Exit: the cycles' `results.tsv`, the commit log and a short write-up (what worked, what confused the agent, what the cheat-sheet lacked) are committed. This is the project's success criterion.

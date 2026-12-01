@@ -97,12 +97,14 @@ d4e5f6g	0.000000	0.0	crash	double DEVICE_BATCH_SIZE to 512 (logits over 8 GiB)
 
 ## The experiment loop
 
-The experiment runs on a dedicated branch (e.g. `autoresearch/nov28-gb10`). Each iteration — one idea, tried and judged — runs in its own **sub-agent**, so that the code, the logs and the reasoning of one iteration never fill the context of the session that keeps the loop going. You, the agent the human set up the run with, are the **loop agent**; the sub-agents are **iteration agents**.
+The experiment runs on a dedicated branch (e.g. `autoresearch/nov28-gb10`). Each iteration — one idea, tried and judged — runs in its own **sub-agent**, so that the code, the logs and the reasoning of one iteration never fill the context of the session that keeps the loop going. Each iteration in turn hands the build and the run to a sub-agent of its own, so the run's log never reaches the agent that is thinking. You, the agent the human set up the run with, are the **loop agent**; the sub-agents are **iteration agents**, and theirs are **run agents**.
 
 ```mermaid
 flowchart LR
-    L["Loop agent"] -->|"brief: one iteration, DEVICE"| I["Iteration agent:<br/>read, edit, check, commit,<br/>run, log, keep or discard"]
+    L["Loop agent"] -->|"brief: one iteration, DEVICE"| I["Iteration agent:<br/>read, edit, check, commit,<br/>log, keep or discard"]
     I -->|"one line"| L
+    I -->|"brief: one run, DEVICE"| R["Run agent:<br/>build, train, evaluate,<br/>read the log"]
+    R -->|"a few lines"| I
     I -.->|"results.tsv, git"| S[("the record")]
 ```
 
@@ -132,13 +134,19 @@ You are an iteration agent: you try one idea and judge it. `results.tsv` and the
 3. **Choose an idea.** If `results.tsv` has no rows, this is the first iteration: run the baseline as it is, with no edit, and skip to step 6. Otherwise pick an idea that `results.tsv` shows has not been tried, or that builds on a near-miss. If you run out of ideas, think harder — read papers referenced in the code, re-read the in-scope files for new angles, try combining previous near-misses, try more radical architectural changes.
 4. **Edit `train.cr`** with the idea, then type-check it: `crystal build --no-codegen train.cr` (about 2 seconds; prints nothing if it is fine). Fix compile errors now, before the release build. See "Compile errors".
 5. **git commit** `train.cr` alone, with the idea as the message.
-6. **Run it**: `scripts/experiment.sh DEVICE > run.log 2>&1` (redirect everything — do NOT use tee or let output flood your context). The release build takes about 40 seconds, then the run starts; it all takes 7–9 minutes.
-7. **Read out the results**: `grep "^val_bpb:\|^peak_vram_mb:" run.log`. If it prints nothing, the build failed or the run crashed, diverged or timed out: read `tr '\r' '\n' < run.log | tail -n 50` (the step lines are joined by carriage returns, so a plain `tail` returns them all as one huge line), never the whole log. Attempt a fix, amend the commit, and run again. If you can't get things to work after more than a few attempts, give up: the status is `crash`.
+6. **Run it** through a run agent, started **in isolation** with the brief under "One run", `DEVICE` replaced by the device. It takes 7–9 minutes and replies with the result, or with the lines that explain a failure. If your harness cannot nest sub-agents, carry out "One run" yourself.
+7. **Read the reply.** `ok` gives `val_bpb` and `peak_vram_mb`. Any other status means the build failed or the run crashed, diverged or timed out, and the reply holds the error: attempt a fix, amend the commit, and run again. If the error lines are not enough, read more of `run.log` yourself, never the whole file: `tr '\r' '\n' < run.log | tail -n 100`, or `grep`. If you can't get things to work after more than a few attempts, give up: the status is `crash`.
 8. **Record the results** in `results.tsv` (NOTE: do not commit the results.tsv file, leave it untracked by git).
 9. **Keep or discard.** The baseline is always `keep`. Otherwise, if val_bpb improved (lower than the best so far), the status is `keep`: leave the commit, which advances the branch. If it is equal or worse, the status is `discard`: `git reset --hard HEAD~1`. After a `crash`, also reset.
 10. **Reply** with one line and nothing else: `<status> <commit> <val_bpb>`, for example `keep a1b2c3d 1.371200` or `crash d4e5f6g 0.000000`. If something outside `train.cr` stopped you — no GPU, missing data, a broken toolchain, a `git` error — reply `blocked <reason in under ten words>` instead, without recording a row.
 
 The idea is that you are a completely autonomous researcher trying things out. If they work, keep. If they don't, discard. And you're advancing the branch so that later iterations build on what worked. If the record shows the branch stuck, an iteration may rewind to an earlier `keep` commit, but this should be done very very sparingly (if ever).
+
+### One run
+
+The brief for a run agent, with `DEVICE` replaced by the device:
+
+> In the repository's root, run `scripts/experiment.sh DEVICE > run.log 2>&1` and wait for it to finish; it can take up to 16 minutes. Do not edit any file, run git, or read all of `run.log`. Then run `grep "^val_bpb:\|^peak_vram_mb:" run.log`. If it prints both, reply with one line, `ok <val_bpb> <peak_vram_mb>`, and nothing else. Otherwise run `tr '\r' '\n' < run.log | tail -n 50` (the step lines are joined by carriage returns, so a plain `tail` returns them all as one huge line). Reply with a first line naming the first status that applies — `timeout` if the last line starts with `TIMEOUT`, `diverged` if the last step line is followed by `FAIL`, `compile_error` if it shows a Crystal `Error:` and no `step` lines, `crash` otherwise — then the lines that explain it: the `Error:` or `Unhandled exception:` line and up to 15 lines around it, or the `TIMEOUT` line. Nothing else.
 
 **Timeout**: `scripts/experiment.sh` stops a run that exceeds 15 minutes and ends the log with `TIMEOUT`; treat it as a failure (discard and revert, status `crash`).
 
