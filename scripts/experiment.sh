@@ -6,25 +6,30 @@
 # line. Standard output gets only a short result:
 #
 #   status: ok | compile_error | crash | diverged | timeout
+#   device: cuda | metal | blas
 #   val_bpb: ...          (ok only)
 #   peak_vram_mb: ...     (ok only)
 #   log: LOG
 #   followed, unless ok, by the log lines that explain the failure
 #
-# Usage: scripts/experiment.sh cuda|metal|blas [LOG]
+# The same text is written to LOG.result. Without DEVICE, or with auto, the
+# device comes from detect_device in scripts/run_common.sh.
+#
+# Usage: scripts/experiment.sh [cuda|metal|blas|auto] [LOG]
 # Exit status: 0 when ok, 124 on a timeout, otherwise the build's or bin/train's.
 set -uo pipefail
 
-DEVICE="${1:-}"
+DEVICE="${1:-auto}"
 LOG="${2:-run.log}"
 LIMIT="${EXPERIMENT_TIMEOUT:-900}"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "$(dirname "$0")/run_common.sh"
 
+[ "$DEVICE" = auto ] && DEVICE="$(detect_device)"
 case "$DEVICE" in
   cuda) BUILD=(make bin/train CUDA=1) ;;
   metal | blas) BUILD=(make bin/train) ;;
   *)
-    echo "usage: scripts/experiment.sh cuda|metal|blas [LOG]" >&2
+    echo "usage: scripts/experiment.sh [cuda|metal|blas|auto] [LOG]" >&2
     exit 2
     ;;
 esac
@@ -37,9 +42,10 @@ cd "$ROOT" || exit 1
 
 # Prints the result for STATUS: the summary lines when ok, otherwise the lines
 # around the last error, or the log's last lines when there is no error line.
-report() {
+report_body() {
   local status=$1
   echo "status: $status"
+  echo "device: $DEVICE"
   if [ "$status" = ok ]; then
     grep "^val_bpb:\|^peak_vram_mb:" "$LOG"
     echo "log: $LOG"
@@ -53,6 +59,13 @@ report() {
   else
     tail -n 10 "$LOG"
   fi
+}
+
+# Prints the result for STATUS and writes the same text to LOG.result.
+report() {
+  local text
+  text=$(report_body "$1")
+  printf '%s\n' "$text" | tee "$LOG.result"
 }
 
 # 1. Build, with the CUDA device only for cuda.
