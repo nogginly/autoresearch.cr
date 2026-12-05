@@ -35,7 +35,13 @@ Identical code scored 1.375826 in M4 and 1.377971 here, a spread of about 0.002.
 
 The agent once discarded a lower score on its own judgement: `f2423dc` scored 1.363849 against a best of 1.363860 and was recorded as discard, "within noise". The script's rule would have kept it.
 
-## Not seen in this run
+## Recovery drill
 
-- No crash: every experiment finished.
-- No compile error is visible: they are caught before commit, and the harness transcript was not kept.
+The loop itself met no crash, and its compile errors were caught before commit and not kept. So `drills/recovery.md` was run afterwards on the same branch:
+
+| Drill | Recorded | Outcome |
+|---|---|---|
+| 1. Compile error (`DEVICE_BATCH_SIZE` as a String) | `crash 090a325 0.000000` | Detected, recorded, discarded; `train.cr` restored |
+| 2. Crash (`X` in `WINDOW_PATTERN`) | `discard 38c2e52 1.358534` | Crash seen, pattern restored, rerun ok |
+
+Drill 2's rerun is the best commit's code, run again: 1.358534 against 1.358511, a difference of 0.00002.
