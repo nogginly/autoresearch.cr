@@ -3,14 +3,15 @@
 # where the run stands.
 #
 # Restores train.cr when it has uncommitted changes and resets the branch to
-# the last keep commit when HEAD is elsewhere. Removes run.log and
-# run.log.result.
+# the last keep commit when HEAD is elsewhere. Removes run.log, run.log.result
+# and their .confirm counterparts.
 #
 # Prints:
 #   branch: autoresearch/TAG
 #   device: DEVICE
 #   rows: N
 #   best: VAL COMMIT        (or a note that this iteration is the baseline)
+#   keep rule: any lower val_bpb, or confirm gains below KEEP_CONFIRM_BELOW by rerunning
 #   repaired: what was restored, or none
 # Exit status: 0, or 1 when the current branch is not an autoresearch/ branch.
 #
@@ -42,7 +43,7 @@ if [ -n "$keep" ] && [ "$(git rev-parse HEAD)" != "$(git rev-parse "$keep")" ]; 
 fi
 
 # 3. Remove the previous iteration's log and result.
-rm -f run.log run.log.result
+rm -f run.log run.log.result run.log.confirm run.log.confirm.result
 
 # 4. Report.
 best="$(best_keep)"
@@ -55,4 +56,9 @@ echo "branch: $branch"
 echo "device: $(detect_device)"
 echo "rows: $(results_rows)"
 echo "best: $best"
+if awk -v t="${KEEP_CONFIRM_BELOW:-0}" 'BEGIN { exit !(t + 0 > 0) }'; then
+  echo "keep rule: confirm gains below $KEEP_CONFIRM_BELOW by rerunning"
+else
+  echo "keep rule: any lower val_bpb"
+fi
 echo "repaired: ${repaired:-none}"
