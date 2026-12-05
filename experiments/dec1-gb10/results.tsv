@@ -1,0 +1,100 @@
+commit	val_bpb	memory_gb	status	description
+0ca1042	1.377971	4.0	keep	baseline
+46e1222	1.408998	3.0	discard	halve width via ASPECT_RATIO to 32
+47489dc	1.384184	4.0	discard	increase MATRIX_LR to 0.06
+2f774ba	1.393883	5.0	discard	widen model ASPECT_RATIO 64 to 96 (n_embd 256 to 384, 3 heads)
+a16c0e3	1.378379	4.0	discard	increase EMBEDDING_LR to 0.9
+f6469d5	1.384264	4.2	discard	HEAD_DIM 128 to 64: 4 heads of 64 instead of 2 heads of 128
+2c02e80	1.376039	4.0	keep	increase WARMDOWN_RATIO to 0.7
+e8d4826	1.376056	4.0	discard	increase WARMDOWN_RATIO to 0.8
+57022a7	1.383990	2.1	discard	halve TOTAL_BATCH_SIZE to 2**13 (device batch 16): more optimizer steps
+ad34600	1.379832	4.0	discard	add WARMUP_RATIO 0.05: brief LR warmup before plateau
+b6a0374	1.383006	4.0	discard	raise Muon momentum ceiling to 0.98
+ce022a7	1.374934	4.0	keep	set FINAL_LR_FRAC to 0.1: floor the warmdown so the tail of training keeps learning
+3a3587b	1.379421	4.0	discard	raise FINAL_LR_FRAC to 0.2
+b38a1b7	1.378343	4.0	discard	reduce Muon NS steps from 5 to 3 for faster optimizer steps
+3d50798	1.372712	4.0	keep	reduce WEIGHT_DECAY to 0.1
+672689e	1.372744	4.0	discard	reduce WEIGHT_DECAY to 0.0: no Muon weight decay
+09853c9	1.371212	4.0	keep	reduce MATRIX_LR to 0.03: gentler Muon updates for the core matrices
+7286009	1.372750	4.0	discard	increase MATRIX_LR to 0.04
+e41106b	1.372275	4.0	discard	reduce MATRIX_LR to 0.02: descent stops, 0.03 is the minimum
+6219954	1.378975	4.0	discard	increase UNEMBEDDING_LR to 0.01
+0011876	1.372852	4.0	discard	reduce EMBEDDING_LR to 0.3
+8183bfc	1.372037	4.0	discard	WINDOW_PATTERN SSSL to SLLL: three full-context layers
+080e51f	1.371401	4.0	discard	reduce FINAL_LR_FRAC to 0.05, 0.1 is the sweet spot
+7cd9ce3	1.374336	4.0	discard	increase SCALAR_LR to 1.0
+25c1628	1.380211	4.0	discard	double TOTAL_BATCH_SIZE to 2**15: fewer, larger optimizer steps
+01833ab	1.379526	4.9	discard	increase DEPTH 4 to 6, keep width 256: deeper model, fewer steps
+feb7abd	1.375969	4.0	discard	set ADAM_BETAS to {0.9, 0.95}: longer Adam gradient window
+1605a67	1.373234	4.0	discard	raise SOFTCAP to 30.0: looser logit cap
+4f703a2	1.371644	5.1	discard	GC.collect every other step: no speed gain, 991 steps, live memory 4.0 to 5.2 GB
+4a9e258	1.370667	4.0	keep	reduce SOFTCAP to 12: tighter logit cap
+b86aa3f	1.371664	4.0	discard	reduce SOFTCAP to 10
+388d43d	1.369593	4.0	keep	lower Muon momentum ceiling to 0.90
+d68d4b0	1.369859	4.0	discard	constant Muon momentum 0.85 (was 0.85 to 0.90 ramp): no gain
+50183a3	1.370959	4.0	discard	constant Muon momentum 0.90 (was 0.85 to 0.90 ramp): low start matters, worst of the three
+bd01de6	1.369524	4.0	keep	lower Muon momentum ceiling to 0.88 (was 0.90): smaller win, plateau closer to the favored low momentum
+f57e51e	1.371775	3.7	discard	MLP activation ReLU² to GELU: worse, ReLU² is better
+0b960ed	1.369778	4.0	discard	raise Muon NorMuon second-moment beta2 to 0.99
+bcb7df0	1.369353	4.0	keep	lower Muon momentum ramp start from 0.85 to 0.80 (ceiling stays 0.88)
+e362974	1.369758	4.0	discard	lower Muon momentum ramp start from 0.80 to 0.75
+a14fce0	1.369385	4.0	discard	lower Muon momentum ceiling to 0.86 (was 0.88)
+858c119	1.373294	4.0	discard	lower RoPE theta from 10000 to 1000: worse, the default base fits the 512 context
+70fc9cc	1.369292	4.0	keep	lower Adam beta1 to 0.7: shorter momentum window for the embeddings and head (70% of params), continuing the responsive-optimization line
+adc46dd	1.369319	4.0	discard	lower Muon NorMuon second-moment beta2 from 0.95 to 0.90: no change, 0.95 is the sweet spot
+3980aa2	1.369973	4.0	discard	cosine warmdown instead of linear: worse, the linear decay to FINAL_LR_FRAC lands better
+d6ac83d	1.375171	4.0	discard	lower Adam beta2 to 0.90: worse, 0.95 is the sweet spot (beta1 0.7 stays)
+3ac9971	1.380121	3.8	discard	HEAD_DIM 128 to 256: one head of 256 instead of two of 128
+a9712d7	1.383594	4.0	discard	value embeddings on every layer (was alternating): +4.2M params, 938 steps, clearly worse: free capacity is still capacity the 5-min budget cannot train
+d891b46	1.392567	3.9	discard	remove value embeddings entirely: 1.392567, far worse than alternating (1.369292) or all-layers (1.383594) VE - the value residual is load-bearing, alternating is the sweet spot
+2c3ef76	1.367981	4.0	keep	raise Adam beta2 to 0.99: longer second-moment window for the embedding params
+c3fc319	1.367836	4.0	keep	lower Adam beta1 to 0.5: one more notch down the responsive-Adam line that won at 0.7
+842f150	1.367812	4.0	keep	lower Adam beta1 to 0.3: one more notch down the responsive-Adam line
+63a4fcf	1.367844	4.0	discard	cache rope cos/sin per t and skip Adam decay multiply when weight decay is zero: no speedup, 991 steps and ~306ms dt unchanged, 3e-5 worse is noise
+5567cfd	1.365627	3.8	keep	port grouped-query attention: 2 query heads share 1 KV head (2:1 GQA)
+5351d2a	1.384365	4.0	discard	extend GQA to 4:1: 4 query heads (HEAD_DIM 64) share 1 KV head
+8ff4e45	1.371373	3.4	discard	reduce DEPTH 4 to 3: 1222 steps 8.5M params, 4th layer load-bearing, not depth-over-parameterized
+2f9cda0	1.368199	3.8	discard	lower Adam beta1 to 0.0: RMSProp-style, no first-moment averaging
+ec44ca2	1.366061	3.8	discard	WINDOW_PATTERN SSSL to SLSL: layer 1 also gets full context, cheaper now with GQA
+14a605d	1.365852	3.8	discard	WINDOW_PATTERN SSSL to SSLS: two latest layers full context, 0.0002 worse
+ed51d0d	1.377332	4.1	discard	HEAD_DIM 64: 4 narrow heads (2 KV, repeat_kv) worse than 2 wide 128-dim heads
+289019a	1.371383	3.6	discard	MLP activation ReLU² to SiLU
+38f20d7	1.368794	3.8	discard	reduce Muon NS steps from 5 to 4: 1057 steps 288ms, val_bpb worse by 0.003, orthogonalization quality loss outweighs speed gain
+ea435ba	1.366107	3.8	discard	widen VE gate input 32 to 64 channels for the value embedding
+35d232a	1.369389	3.8	discard	reduce MLP expansion 4x to 3x: 1100 steps, capacity cut dominates step gain, 0.0038 worse
+7823e66	1.365822	3.8	discard	raise x0_lambdas init from 0.1 to 0.2: stronger initial skip signal
+a009acf	1.366617	3.8	discard	extend Muon momentum ramp 300 to 500 steps: keeping momentum lower longer hurt, the 300-step ramp is better
+ef37887	1.366196	3.8	discard	lower x0_lambdas init from 0.1 to 0.05: worse than 0.1, the sweet spot
+3083b39	1.364484	3.9	keep	reduce short attention window from half to quarter context: cheaper early layers buy ~6% more steps
+577cca4	1.363860	3.9	keep	reduce short attention window from quarter to eighth context: cheaper early layers buy more steps
+f2423dc	1.363849	3.8	discard	reduce short attention window from 1/8 to 1/16 context: plateau, within noise of 1/8
+234e5ab	1.367411	3.9	discard	use responsive ADAM_BETAS for x0_lambdas group (was slow {0.96, 0.95}): worse, the slow betas fit these 4 load-bearing scalars
+3f7212c	1.386964	3.8	discard	step the lm_head with Muon at the matrix LR: 0.023 worse, the head is delicate and wants small Adam steps
+9be9c07	1.372705	3.8	discard	remove QK norm from attention: 0.009 worse, the norm is load-bearing for attention quality
+416f2b7	1.365435	3.8	discard	raise Adam beta2 to 0.999: no gain over 0.99, longer second-moment window plateaus
+1ad1fc7	1.389300	5.3	discard	increase DEPTH from 4 to 5: 612 steps, 17.3M params, 0.025 worse — capacity cliff, depth 4 is the sweet spot
+c5b64ad	1.363539	3.8	keep	shorten Muon momentum ramp from 300 to 200 steps: reach the 0.88 ceiling sooner
+5f7934f	1.363319	3.9	keep	shorten Muon momentum ramp from 200 to 100 steps
+0dda9ad	1.363045	3.9	keep	shorten Muon momentum ramp from 100 to 50 steps
+dfae6cc	1.363463	3.8	discard	shorten Muon momentum ramp from 50 to 25 steps
+4758db7	1.370889	3.8	discard	lower UNEMBEDDING_LR to 0.002: head needs its rate to converge in 5 min, slower hurt
+d709aee	1.362696	3.8	keep	raise Muon momentum ceiling from 0.88 to 0.90
+5d95c6d	1.362760	3.8	discard	raise Muon momentum ceiling from 0.90 to 0.92: 0.90 is the sweet spot
+830ac81	1.362413	3.8	keep	lower FINAL_LR_FRAC from 0.1 to 0.08: finer step toward 0.05 near-miss
+7744d1b	1.362358	3.9	keep	lower FINAL_LR_FRAC from 0.08 to 0.05: complete the descent toward the 0.05 near-miss on the current stack
+c7f7bae	1.362730	3.8	discard	lower FINAL_LR_FRAC from 0.05 to 0.03: 0.05 is the floor
+fdba370	1.362211	3.9	keep	lower WARMDOWN_RATIO from 0.7 to 0.6: more full-LR time
+45b044d	1.362563	3.8	discard	lower WARMDOWN_RATIO from 0.6 to 0.5: steeper decay, 0.6 was the sweet spot
+9d11a16	1.360580	3.8	keep	progressive short window: first S layer 1/16 context, rest 1/8
+266c501	1.359564	3.8	keep	reduce first layer attention window from 1/16 to 1/32 of context
+71212ec	1.359301	3.8	keep	reduce first layer attention window from 1/32 to 1/64 of context
+cea36f9	1.360929	3.8	discard	geometric window ladder 1/64,1/32,1/16: 1052 steps (+6%) but layer 1 at 1/32 overshot, 0.0016 worse, layer 1 wants 1/8
+dd99cf8	1.361344	3.8	discard	reduce layer 1 attention window from 1/8 to 1/16 of context: 0.002 worse, layer 1 needs 1/8 like layer 2
+7214fff	1.358981	3.8	keep	reduce first layer attention window from 1/64 to 1/128 of context
+65d34f0	1.358790	3.8	keep	reduce first layer attention window from 1/128 to 1/256 of context
+a7aacdc	1.359364	3.9	discard	reduce first layer attention window from 1/256 to 1/512 of context: 0.0006 worse, window 2 (3 positions) is the floor
+c8d150e	1.358511	3.8	keep	reduce layer 2 attention window from 1/8 to 1/16 of context
+1f23eaf	1.359665	3.9	discard	reduce layer 2 attention window from 1/16 to 1/32 of context: 0.0012 worse, layer 2 needs 1/16
+fafe1c6	1.365837	3.9	discard	halve last layer attention window from full to half context: 0.007 worse, the last layer needs full context
+090a325	0.000000	0.0	crash	drill: compile error, DEVICE_BATCH_SIZE as a String - cause: train.cr:613 Int32 modulo expected an Int argument, got a String
+38c2e52	1.358534	3.9	discard	drill: crash from X in WINDOW_PATTERN, recovered by restoring the pattern

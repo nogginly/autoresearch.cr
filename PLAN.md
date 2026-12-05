@@ -122,10 +122,12 @@ Baselines, `small` profile, one run each:
 
 ### M5: The agent loop
 
-1. `program.md` for Crystal: the original's loop, plus the build step, how to read compile errors, and a short tensomite API cheat-sheet.
+1. `program.md` for Crystal: the original's loop, plus the build step, how to read compile errors, and a short tensomite API cheat-sheet. Everything that follows a rule is in scripts the agents call: `start_run.sh` and `resume_run.sh` (set up or resume a run), `begin_iteration.sh` (repair what a cut-short iteration left, report the best so far), `experiment.sh` (build and run under a 15-minute watchdog, write the log, print a short result) and `end_iteration.sh` (record the row, keep or reset, print the one-line reply). The agents do only what needs judgement. The scripts need no shell redirection, which some harnesses reject. Each iteration runs in an isolated sub-agent that replies with that one line, so the loop agent's context stays small enough for local models.
 2. A smoke test: an agent runs the loop on the scaled-down profile unattended, ten cycles at least, including one recovered compile error and one crash.
 
 Exit: the cycles' `results.tsv`, the commit log and a short write-up (what worked, what confused the agent, what the cheat-sheet lacked) are committed. This is the project's success criterion.
+
+The evidence goes under `experiments/<tag>/`: `results.tsv` copied from the run, `git log --oneline` of the run's branch as `commits.txt`, and `NOTES.md` for the write-up. The run's branch itself is pushed as it stands, kept commits and all.
 
 ### M6: Reference scale
 
@@ -177,6 +179,8 @@ Lettered as in tensomite; each is recorded here when made.
   The original takes 953 steps in its budget, so `small` keeps the schedules (momentum warm-up over 300 steps, warm-down over the second half) working as designed, and matches Karpathy's own advice for smaller machines (depth 4, shorter context, about 2^14 tokens per step). The harness picks `MAX_SEQ_LEN` with a compile flag, `-Dreference` for 2,048; the data and cache are shared. `train.cr` holds `small`'s hyperparameters as plain constants the agent edits. `EVAL_TOKENS` stays the original's unless M4 measures evaluation as too slow or the seed-to-seed spread of `val_bpb` calls for a keep threshold in `program.md` (M5). Every reported `val_bpb` states the profile.
 - **I. Reference machines.** Settled. The GB10 (DGX Spark, CUDA) carries long runs and the reference numbers from M4 on. The M5 Pro (Metal) is a supported device, not a fallback: every exit that runs a model on a GPU is shown on both, and the scaled-down profile has a baseline on each. Hosted CI has no GPU, so GPU evidence comes from runs on these two machines, pasted into the PR.
 - **J. ZSTD through libzstd.** Settled at M3. The shards are ZSTD-compressed; `bin/prepare` decompresses with the system's libzstd through a ~30-line binding, used by no other program. A pure-Crystal decoder (over 1,000 lines) and a Python conversion (against Decision F) were the alternatives.
+- **K. When to keep an experiment.** Settled after M5's first GB10 run. The default is the original's rule: keep any change whose `val_bpb` is lower. Runs on one device are not bit-identical, since the schedules follow wall-clock time (M4), so a small gain may be noise: the baseline's standard deviation was 0.00025 and the best configuration's 0.00004, and 16 of the 28 keeps gained less than 0.0005 (`experiments/dec1-gb10/NOTES.md`). The opt-in `KEEP_CONFIRM_BELOW` (suggested 0.0005) makes `end_iteration.sh` rerun a gain below it once, keep it only if the rerun also beats the best, and record the mean of the two runs; a rerun costs one extra training run. `begin_iteration.sh` shows which rule is active.
+- **L. Isolated runs.** Settled after M5's second GB10 run. That run's agent read `experiments/dec1-gb10` and adopted its best configuration in one step, so the runs were not independent. Now `AUTORESEARCH_RUN_DIR` gives a run its own git worktree, without `experiments/`; the agent runs no `git` (`commit_idea.sh` and `discard_edit.sh` do it); and `program.md` forbids reaching earlier runs by any means. Residual: the worktree shares the main repository's `.git`, which the harness's sandbox must leave readable for the scripts, so a determined agent could still read history from it.
 
 ## Risks
 

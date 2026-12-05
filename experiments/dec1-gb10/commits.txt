@@ -1,0 +1,28 @@
+c8d150e reduce layer 2 attention window from 1/8 to 1/16 of context
+65d34f0 reduce first layer attention window from 1/128 to 1/256 of context
+7214fff reduce first layer attention window from 1/64 to 1/128 of context
+71212ec reduce first layer attention window from 1/32 to 1/64 of context
+266c501 reduce first layer attention window from 1/16 to 1/32 of context
+9d11a16 progressive short window: first S layer uses 1/16 context
+fdba370 lower WARMDOWN_RATIO from 0.7 to 0.6: more full-LR time
+7744d1b lower FINAL_LR_FRAC from 0.08 to 0.05: complete the descent the 0.08 step pointed at, retrying the 0.05 near-miss on the current stack
+830ac81 lower FINAL_LR_FRAC from 0.1 to 0.08: finer step toward 0.05 near-miss
+d709aee raise Muon momentum ceiling from 0.88 to 0.90
+0dda9ad shorten Muon momentum ramp from 100 to 50 steps
+5f7934f shorten Muon momentum ramp from 200 to 100 steps: keep the responsive-early-training line
+c5b64ad shorten Muon momentum ramp from 300 to 200 steps: reach the 0.88 ceiling sooner
+577cca4 reduce short attention window from quarter to eighth context: keep pushing cheaper early layers for more steps
+3083b39 reduce short attention window from half to quarter context: cheaper early layers buy more steps
+5567cfd port grouped-query attention: 2 query heads share 1 KV head
+842f150 lower Adam beta1 to 0.3: one more notch down the responsive-Adam line
+c3fc319 lower Adam beta1 to 0.5: one more notch down the responsive-Adam line that won at 0.7
+2c3ef76 raise Adam beta2 to 0.99: test the side above the cliff (0.90 was clearly worse) for the embedding params
+70fc9cc lower Adam beta1 to 0.7: the responsive-optimization line (Muon momentum down, NorMuon beta2 0.99 worse, weight decay 0.1) reaches the embeddings and head, 70% of the params
+bcb7df0 lower Muon momentum ramp start from 0.85 to 0.80 (ceiling stays 0.88)
+bd01de6 lower Muon momentum ceiling to 0.88: the 0.95 to 0.90 cut won and constant 0.85 beat constant 0.90, so push the plateau lower
+388d43d lower Muon momentum ceiling to 0.90: more responsive than the 0.95 that 0.98 showed was too high
+4a9e258 reduce SOFTCAP to 12
+09853c9 reduce MATRIX_LR to 0.03: gentler Muon updates for the core matrices
+3d50798 reduce WEIGHT_DECAY to 0.1: less Muon decay so the trunk fits faster
+ce022a7 set FINAL_LR_FRAC to 0.1: floor the warmdown so the tail of training keeps learning
+2c02e80 increase WARMDOWN_RATIO to 0.7

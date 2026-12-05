@@ -206,6 +206,7 @@ ops.yml                  optional ops actions, each a make call
 spec/spec_helper.cr      requires train.cr and the devices; DEVICE, GPUS, MODEL_DEVICES, comparison helpers
 spec/*_spec.cr           specs; each milestone's exit has a `describe "Mn exit: …"` block
 spec/fixtures/           committed reference outputs, and their README
+scripts/*_run.sh, *_iteration.sh, commit_idea.sh, discard_edit.sh, experiment.sh   the agent loop's fixed steps, called from program.md; `AUTORESEARCH_RUN_DIR=DIR scripts/start_run.sh TAG` starts a run in its own worktree without experiments/
 scripts/fixtures/        regenerate.sh, make_fixtures.py and its pinned requirements (the only Python)
 bench/                   benchmarks, run in release mode with `make bench`
 ```
