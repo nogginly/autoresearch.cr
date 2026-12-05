@@ -95,4 +95,5 @@ dd99cf8	1.361344	3.8	discard	reduce layer 1 attention window from 1/8 to 1/16 of
 a7aacdc	1.359364	3.9	discard	reduce first layer attention window from 1/256 to 1/512 of context: 0.0006 worse, window 2 (3 positions) is the floor
 c8d150e	1.358511	3.8	keep	reduce layer 2 attention window from 1/8 to 1/16 of context
 1f23eaf	1.359665	3.9	discard	reduce layer 2 attention window from 1/16 to 1/32 of context: 0.0012 worse, layer 2 needs 1/16
-fafe1c6	1.365837	3.9	discard	halve last layer attention window from full to half context: 0.007 worse, the last layer needs full context
+fafe1c6	1.365837	3.9	discard	halve last layer attention window from full to half context: 0.007 worse, the last layer needs full context090a325	0.000000	0.0	crash	drill: compile error, DEVICE_BATCH_SIZE as a String - cause: train.cr:613 Int32 modulo expected an Int argument, got a String
+38c2e52	1.358534	3.9	discard	drill: crash from X in WINDOW_PATTERN, recovered by restoring the pattern
