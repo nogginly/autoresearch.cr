@@ -31,7 +31,16 @@ flowchart LR
 
 ## Noise
 
-Identical code scored 1.375826 in M4 and 1.377971 here, a spread of about 0.002. Most single keeps gained less than that, so many of them are probably noise; the total gain of 0.019 is about ten times the spread. Decision K in `PLAN.md` covers this.
+After the loop, each end of the run was rerun on the GB10, back to back:
+
+| Code | Runs | Mean `val_bpb` | Std. dev. | Range |
+|---|---|---|---|---|
+| Baseline `0ca1042` | 4 (loop + 3 reruns) | 1.378231 | 0.00025 | 0.00058 |
+| Best `c8d150e` | 5 (loop + drill + 3 reruns) | 1.358535 | 0.00004 | 0.00010 |
+
+The gain of 0.0197 is about 80 baseline standard deviations: it is real. Noise differs by configuration, about six times larger at the baseline. The M4 baseline score, 1.375826, lies 0.0024 below this mean; runs on different days may differ by more than runs in one session.
+
+Of the 28 keeps after the baseline, 16 gained less than 0.0005, 2 gained 0.0005–0.001 and 10 gained 0.001 or more. Decision K in `PLAN.md` covers how to judge the small ones.
 
 The agent once discarded a lower score on its own judgement: `f2423dc` scored 1.363849 against a best of 1.363860 and was recorded as discard, "within noise". The script's rule would have kept it.
 
