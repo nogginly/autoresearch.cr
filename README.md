@@ -50,6 +50,7 @@ Milestones M0 to M4 are done, and M5 (the agent loop) is in progress. What works
    ```
    Hi have a look at program.md and let's kick off a new experiment! let's do the setup first.
    ```
+   To keep a run independent of earlier ones, start it in its own folder, which has no `experiments/`, and open the agent there: `AUTORESEARCH_RUN_DIR=../run-TAG scripts/start_run.sh TAG`.
 
 ## Contributions
 

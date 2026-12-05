@@ -8,9 +8,11 @@ Everything that follows a rule is done by a script; you do what needs judgement.
 
 | Script | Does | Prints |
 |---|---|---|
-| `scripts/start_run.sh TAG` | creates the branch `autoresearch/TAG` and an empty `results.tsv` | `started autoresearch/TAG on DEVICE` |
+| `scripts/start_run.sh TAG` | creates the branch `autoresearch/TAG` and an empty `results.tsv`; with `AUTORESEARCH_RUN_DIR=DIR`, in its own folder `DIR` | `started autoresearch/TAG on DEVICE` (and `in DIR`) |
 | `scripts/resume_run.sh [TAG]` | finds the run, checks it out, checks `results.tsv`, stops a leftover `bin/train` | `resumed …: N rows, best VAL (COMMIT)` |
 | `scripts/begin_iteration.sh` | repairs what a cut-short iteration left behind, finds the best result | the branch, device, rows, best, and what it repaired |
+| `scripts/commit_idea.sh "DESCRIPTION"` | commits `train.cr` alone with the idea as the message; with `--amend`, amends that commit with the current `train.cr` | `committed COMMIT` or `amended COMMIT` |
+| `scripts/discard_edit.sh` | drops the uncommitted edit of `train.cr` | `restored train.cr` or `train.cr unchanged` |
 | `scripts/experiment.sh` | builds `bin/train` and runs it on this machine's device, stopping it after 15 minutes | a status, and `val_bpb` and memory or the lines that explain a failure |
 | `scripts/end_iteration.sh "DESCRIPTION" [keep\|discard]` | records the result in `results.tsv`, keeps the commit or resets it | `STATUS COMMIT VAL_BPB` |
 
@@ -24,6 +26,8 @@ To set up a new experiment, work with the user to:
 2. **Start the run**: `scripts/start_run.sh <tag>`. If it refuses — the branch exists, the tree has changes, or `results.tsv` holds a previous run — tell the human what it says.
 3. **Confirm and go**: Confirm setup looks good, quoting the script's line.
 
+The human may instead start the run in its own folder, with `AUTORESEARCH_RUN_DIR=<dir> scripts/start_run.sh <tag>` from the main checkout, and then start you inside `<dir>`. That folder has no `experiments/`, and the run is already started: when `results.tsv` there has a header and no rows, skip setup and go straight to the loop; the first iteration is the baseline.
+
 Once you get confirmation, kick off the experimentation. Setup does not read the code: each iteration does that for itself (see "The experiment loop").
 
 The in-scope files, which every iteration reads:
@@ -34,7 +38,7 @@ The in-scope files, which every iteration reads:
 
 ## Resuming a run
 
-A session can end before the run does: it runs out of context, the human aborts it, or the machine restarts. A new session then resumes the same run, because the run's state is all on disk: the branch holds the kept commits and `results.tsv` holds every result. Resume instead of setting up:
+A session can end before the run does: it runs out of context, the human aborts it, or the machine restarts. A new session then resumes the same run, because the run's state is all on disk: the branch holds the kept commits and `results.tsv` holds every result. Resume instead of setting up (a run in its own folder resumes from inside that folder; `scripts/resume_run.sh` names the folder when you are elsewhere):
 
 1. **Resume**: `scripts/resume_run.sh`, or `scripts/resume_run.sh <tag>` if the human named the run.
 2. If it refuses, tell the human what it says and wait. Above all, do not recreate a missing `results.tsv`: the run would start over from a new baseline.
@@ -52,6 +56,8 @@ Each experiment runs on a single device. The training program runs for a **fixed
 - Edit `results.tsv` by hand. `scripts/end_iteration.sh` writes it.
 - Add dependencies. You can only use the Crystal standard library and tensomite.
 - Modify the evaluation harness. `Autoresearch.evaluate_bpb` in `src/autoresearch/evaluate.cr` is the ground truth metric.
+- Run `git`. The scripts do all of it.
+- Read earlier runs, by any means: `experiments/`, other branches, git history or the `.git` folder. Each run stands on its own, and `results.tsv` and the current `train.cr` are all you know of the run so far.
 - Run `make spec`. The specs check the baseline `train.cr` against the PyTorch original; your branch is meant to diverge from it.
 
 **The goal is simple: get the lowest val_bpb.** Since the time budget is fixed, you don't need to worry about training time — it's always 5 minutes. Everything is fair game: change the architecture, the optimizer, the hyperparameters, the batch size, the model size. The only constraint is that the code compiles, runs without crashing and finishes within the time budget.
@@ -141,15 +147,15 @@ As an example use case, a user might leave you running while they sleep. If each
 
 ### One iteration
 
-You are an iteration agent: you try one idea and judge it. `results.tsv` and the git history are your memory of every earlier iteration; you have no other.
+You are an iteration agent: you try one idea and judge it. `results.tsv` is your memory of every earlier iteration, and `train.cr` as it is now holds what they kept; you have no other.
 
 1. **Begin**: `scripts/begin_iteration.sh`. It repairs anything a cut-short iteration left behind and prints the best result so far.
 2. **Read** `results.tsv`, the in-scope files listed under "Setup", and the rest of this file.
 3. **Choose an idea.** If `begin_iteration.sh` says this is the baseline, make no edit and skip to step 6. Otherwise pick an idea that `results.tsv` shows has not been tried, or that builds on a near-miss. If you run out of ideas, think harder — read papers referenced in the code, re-read the in-scope files for new angles, try combining previous near-misses, try more radical architectural changes.
 4. **Edit `train.cr`** with the idea, then type-check it: `crystal build --no-codegen train.cr` (about 2 seconds; prints nothing if it is fine). Fix compile errors now, before the release build. See "Compile errors".
-5. **Commit** `train.cr` alone, with the idea as the message: `git commit -m "<idea>" train.cr`.
+5. **Commit** `train.cr` alone, with the idea as the message: `scripts/commit_idea.sh "<idea>"`.
 6. **Run it**: `scripts/experiment.sh`. It takes 7–9 minutes and prints a few lines: `status: ok` with `val_bpb` and `peak_vram_mb`, or a failure status (`compile_error`, `crash`, `diverged`, `timeout`) with the log lines that explain it.
-7. **Fix a failure**, if it is something dumb and easy to fix (e.g. a typo, a wrong shape): edit, type-check, `git commit --amend --no-edit train.cr`, and run again. If the lines shown are not enough, read more of `run.log` with `grep` or `tail -n 100 run.log`. If the idea itself is fundamentally broken, or you can't get things to work after more than a few attempts, give up and go on to step 8: the script records a crash. If you give up on a compile error before committing, first discard the edit: `git checkout train.cr`.
+7. **Fix a failure**, if it is something dumb and easy to fix (e.g. a typo, a wrong shape): edit, type-check, `scripts/commit_idea.sh --amend`, and run again. If the lines shown are not enough, read more of `run.log` with `grep` or `tail -n 100 run.log`. If the idea itself is fundamentally broken, or you can't get things to work after more than a few attempts, give up and go on to step 8: the script records a crash. If you give up on a compile error before committing, first discard the edit: `scripts/discard_edit.sh`.
 8. **End**: `scripts/end_iteration.sh "<short description of the idea>"`. It records the last run in `results.tsv`, keeps the commit if val_bpb is lower than the best so far, and otherwise resets it. `begin_iteration.sh` shows the keep rule; when it confirms small gains, `end_iteration.sh` may take one more training run before it answers. Do not add `discard` because a gain looks like noise: the script decides. To apply the simplicity criterion, add `keep` (an improvement of ~0 that simplifies the code) or `discard` (a tiny improvement not worth its complexity) after the description.
 9. **Reply** with the line `end_iteration.sh` printed, and nothing else. If something outside `train.cr` stopped you — no GPU, missing data, a broken toolchain, a script that refused — reply `blocked <reason in under ten words>` instead, without running `end_iteration.sh`.
 
